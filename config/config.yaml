@@ -1,0 +1,62 @@
+# Project Configuration
+
+project:
+  name: "delivery-time-prediction"
+  version: "1.0.0"
+  description: "Real-Time Food Delivery Time Prediction System"
+
+data:
+  raw_data_path: "data/raw"
+  processed_data_path: "data/processed"
+  features_path: "data/features"
+  train_file: "train.csv"
+  test_file: "test.csv"
+
+preprocessing:
+  handle_missing: true
+  missing_strategy:
+    numerical: "median"
+    categorical: "mode"
+  outlier_handling: true
+  distance_cap_percentile: 99  # Cap distances at 99th percentile
+
+features:
+  create_distance: true
+  create_time_features: true
+  create_prep_time: true
+  create_interactions: true
+  encoding_strategy: "label"  # label, onehot, or target
+
+model:
+  random_state: 42
+  test_size: 0.15
+  validation_size: 0.15
+  
+  # Model targets
+  target_mae: 5.0  # minutes
+  target_rmse: 6.0  # minutes
+  target_r2: 0.70
+
+mlflow:
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "delivery-time-prediction"
+  artifact_location: "./mlartifacts"
+  
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  reload: true  # Development mode
+  
+monitoring:
+  drift_check_frequency: "weekly"
+  performance_threshold:
+    mae: 5.0
+    rmse: 6.0
+  alert_email: "alerts@yourproject.com"
+  alert_slack_webhook: null
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/app.log"

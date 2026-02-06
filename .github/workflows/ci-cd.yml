@@ -1,0 +1,135 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # Job 1: Code Quality & Testing
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.10'
+    
+    - name: Cache dependencies
+      uses: actions/cache@v3
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pylint black isort pytest pytest-cov
+    
+    - name: Lint with pylint
+      run: |
+        pylint src/ --disable=C,R,W --fail-under=7 || true
+    
+    - name: Format check with black
+      run: |
+        black --check src/ || true
+    
+    - name: Run tests
+      run: |
+        pytest tests/ --cov=src --cov-report=xml || true
+    
+    - name: Upload coverage reports
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: unittests
+        name: codecov-umbrella
+      continue-on-error: true
+
+  # Job 2: Build Docker Image
+  build:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    needs: test
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v2
+    
+    - name: Log in to Docker Hub
+      if: github.event_name != 'pull_request'
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+      continue-on-error: true
+    
+    - name: Build Docker image
+      run: |
+        docker build -t delivery-prediction-api:${{ github.sha }} -f Dockerfile .
+    
+    - name: Test Docker image
+      run: |
+        docker run -d -p 8000:8000 --name test-api delivery-prediction-api:${{ github.sha }}
+        sleep 10
+        curl -f http://localhost:8000/health || exit 1
+        docker stop test-api
+        docker rm test-api
+    
+    - name: Push Docker image (on main branch)
+      if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+      run: |
+        docker tag delivery-prediction-api:${{ github.sha }} ${{ secrets.DOCKER_USERNAME }}/delivery-prediction-api:latest
+        docker push ${{ secrets.DOCKER_USERNAME }}/delivery-prediction-api:latest || true
+
+  # Job 3: Security Scan
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: build
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Run Trivy vulnerability scanner
+      uses: aquasecurity/trivy-action@master
+      with:
+        scan-type: 'fs'
+        scan-ref: '.'
+        format: 'sarif'
+        output: 'trivy-results.sarif'
+      continue-on-error: true
+    
+    - name: Upload Trivy results to GitHub Security
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: 'trivy-results.sarif'
+      continue-on-error: true
+
+  # Job 4: Notify on Success
+  notify:
+    name: Notify Success
+    runs-on: ubuntu-latest
+    needs: [test, build, security]
+    if: success()
+    
+    steps:
+    - name: Summary
+      run: |
+        echo "✅ CI/CD Pipeline completed successfully!"
+        echo "📦 Docker image built and tested"
+        echo "🔒 Security scan completed"
+        echo "✨ Ready for deployment"

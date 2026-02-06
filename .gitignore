@@ -1,0 +1,68 @@
+Perfect! I can see you have a Real-Time Food Delivery Time Prediction System built with Streamlit. Let me guide you through deploying it step-by-step, starting with creating a proper .gitignore file.
+
+Step-by-Step Deployment Guide
+Step 1: Create/Update .gitignore File
+From your screenshot, I can see your project structure. Let's create a comprehensive .gitignore:
+
+bash
+# Navigate to your project directory
+cd ~/Desktop/Real-Time\ Food\ Delivery\ Time\ Prediction\ System
+
+# Create .gitignore file
+cat > .gitignore << 'EOF'
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.pyc
+*.pyo
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+notebooks/.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data files (large datasets)
+data/*.csv
+data/*.xlsx
+data/*.json
+mlartifacts/
+logs/*.log
+
+# Models (if they're large - optional)
+models/*.pkl
+models/*.h5
+models/*.joblib
+mlops/*.pkl
+
+# MLflow artifacts
+mlruns/
+mlartifacts/
+
+# Monitoring outputs
+monitoring/*.png
+monitoring/*.jpg
+
+# Environment variables
+.env
+.env.local
+
+# Reports (if they're generated)
+reports/*.html
